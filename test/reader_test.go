@@ -3,7 +3,7 @@ package reader_test
 import (
 	"errors"
 	"io/fs"
-	"nightgate/mkvreader"
+	"github.com/frankierosa/nightgate/mkvreader"
 	"os"
 	"path/filepath"
 	"slices"

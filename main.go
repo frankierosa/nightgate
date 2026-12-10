@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"nightgate/mkvreader"
+	"github.com/frankierosa/nightgate/mkvreader"
 )
 
 // Struct declaration

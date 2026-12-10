@@ -1,0 +1,20 @@
+# macOS metadata
+.DS_Store
+._*
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Go build and test output
+/bin/
+/nightgate
+*.test
+coverage.out
+
+# Local media backups
+/movies/
+/media/
+*.[mM][kK][vV]
+*.[iI][sS][oO]
