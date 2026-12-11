@@ -10,7 +10,7 @@ import (
 	"github.com/frankierosa/nightgate/mkvreader"
 )
 
-// Struct declaration
+// scannedMovie struct holds information about a scanned movie, including its file path, duration in seconds, and title, etc.
 type scannedMovie struct {
 	Path            string
 	DurationSeconds float64
