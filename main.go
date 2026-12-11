@@ -1,7 +1,11 @@
 package main
 
 import (
+	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/frankierosa/nightgate/mkvreader"
 )
@@ -10,18 +14,20 @@ import (
 type scannedMovie struct {
 	Path            string
 	DurationSeconds float64
+	Title           string
 }
 
 func main() {
-	// Specify the directory to search for .mkv files
-	directory := "/Volumes/Movies" // Replace with the actual directory path
+	// Define a command-line flag to specify the directory to search for .mkv files. The default value is set to the current directory (".").
+	directory := flag.String("dir", ".", "Directory to search for .mkv files")
+	flag.Parse()
 
-	// Call the ReadPath function from the mkvreader package to read the specified directory amd fetch .mkv files.
+	// Check if the provided directory exists and is indeed a directory. If not, print an error message and exit the program.
 	fmt.Println("Fetching movies...")
-	movies, err := mkvreader.ReadPath(directory)
+	movies, err := mkvreader.ReadPath(*directory)
 	if err != nil {
-		fmt.Println("Error fetching movies:", err)
-		return
+		fmt.Fprintf(os.Stderr, "Error reading directory: %v\n", err)
+		os.Exit(1)
 	}
 	fmt.Println("Movie fetching completed.")
 
@@ -34,13 +40,21 @@ func main() {
 			fmt.Println("Error checking movie duration:", err)
 			return
 		}
+
+		// Extract the movie title from the file path by removing the directory and file extension.
+		name := filepath.Base(path)
+		movieTitle := strings.TrimSuffix(name, filepath.Ext(name))
+
+		// Append the scanned movie information to the results slice.
 		results = append(results, scannedMovie{
 			Path:            path,
 			DurationSeconds: duration,
+			Title:           movieTitle, // Set the title to the extracted movie title
 		})
 	}
 
+	// Print the results in a readable format, showing the title and duration in minutes.
 	for _, movie := range results {
-		fmt.Printf("%s: %.2f minutes\n", movie.Path, movie.DurationSeconds/60)
+		fmt.Printf("%s: %.2f minutes\n", movie.Title, movie.DurationSeconds/60)
 	}
 }
