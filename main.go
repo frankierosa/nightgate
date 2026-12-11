@@ -37,8 +37,8 @@ func main() {
 	for _, path := range movies {
 		duration, err := mkvreader.ReadDuration(path)
 		if err != nil {
-			fmt.Println("Error checking movie duration:", err)
-			return
+			fmt.Fprintf(os.Stderr, "Could not read duration for %q: %v\n", path, err)
+			continue
 		}
 
 		// Extract the movie title from the file path by removing the directory and file extension.
