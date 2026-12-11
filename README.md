@@ -54,7 +54,7 @@ The current prototype scans an existing MKV library and reads each file's runtim
 - Displays the path and runtime in minutes from the CLI.
 - Tests discovery across subdirectories and reports a missing library directory.
 
-The first CLI improvement is a configurable `-library` flag. The prototype currently uses the directory configured in `main.go`.
+The CLI accepts a `-dir` flag for selecting the library directory.
 
 ## Proposed architecture
 
@@ -100,12 +100,14 @@ The scanner tests create temporary directories and exercise nested MKVs, case-in
 
 ## Run locally
 
-Install the Go version declared in [go.mod](go.mod) and make sure `ffprobe` is on your PATH. Mount a drive containing MKV backups. The prototype scans `/Volumes/Movies` by default. If your drive is mounted elsewhere, update the directory in [main.go](main.go).
+Install the Go version declared in [go.mod](go.mod) and make sure `ffprobe` is on your PATH. Mount a drive containing MKV backups. From the project root, pass the library path with `-dir`. Quote paths that contain spaces.
 
 ```sh
 ffprobe -version
-go run .
+go run . -dir "/Volumes/MOVIES"
 ```
+
+Run `go run . -help` to see the available options. If you omit `-dir`, the scanner starts in the current directory. If the directory does not exist, NightGate writes one error to stderr and exits with status `1`.
 
 The scanner consumes existing MKV files. Keep personal backups outside the source tree. Whole-disc ISO support and an HD DVD import workflow can be evaluated separately.
 
@@ -137,7 +139,8 @@ nightgate/
 
 - [x] Discover MKV files and read runtimes.
 - [x] Test file filtering and missing-directory handling.
-- [ ] Add the `-library` flag and improve per-file probe diagnostics.
+- [x] Add the `-dir` flag and report a missing directory on stderr with exit status `1`.
+- [ ] Improve per-file probe diagnostics.
 - [ ] Add a duration test with a small fixture and run Go checks in CI.
 
 ### Phase 2 — Persistent catalog

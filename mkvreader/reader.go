@@ -11,10 +11,10 @@ import (
 func ReadPath(directory string) ([]string, error) {
 	readDir, err := os.ReadDir(directory)
 	if err != nil {
-		fmt.Println("Error reading directory:", err)
 		return nil, err
 	}
 
+	// Initialize a slice to hold the paths of found .mkv files
 	var movies []string
 	for _, file := range readDir {
 		if file.IsDir() {
@@ -25,6 +25,8 @@ func ReadPath(directory string) ([]string, error) {
 			movies = append(movies, subMovies...)
 			continue
 		}
+
+		// Check if the file is an .mkv file and does not start with "._"
 		name := file.Name()
 		if !strings.HasPrefix(name, "._") && strings.EqualFold(filepath.Ext(name), ".mkv") {
 			moviePath := filepath.Join(directory, name)
