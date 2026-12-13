@@ -1,13 +1,14 @@
-package reader_test
+package mkvreader_test
 
 import (
 	"errors"
 	"io/fs"
-	"github.com/frankierosa/nightgate/mkvreader"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/frankierosa/nightgate/mkvreader"
 )
 
 // TestReadFindsOnlyMKVFiles tests that ReadPath correctly identifies and returns only .mkv files, ignoring other file types and hidden files.
