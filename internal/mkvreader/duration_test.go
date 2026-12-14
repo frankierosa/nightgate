@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/frankierosa/nightgate/mkvreader"
+	"github.com/frankierosa/nightgate/internal/mkvreader"
 )
 
 func TestReadDurationValidMKV(t *testing.T) {

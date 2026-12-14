@@ -115,14 +115,20 @@ The scanner consumes existing MKV files. Keep personal backups outside the sourc
 
 ```text
 nightgate/
-├── main.go              CLI entry point and scan output
-├── go.mod               Module path and Go version
-├── mkvreader/
-│   ├── reader.go        Recursive discovery and filename filtering
-│   └── duration.go      Runtime extraction using ffprobe
-├── test/
-│   └── reader_test.go   Scanner tests
-└── LICENSE              MIT License
+├── LICENSE
+├── go.mod
+├── main.go
+└── internal/
+    ├── catalog/
+    │   ├── builder.go
+    │   └── builder_test.go
+    └── mkvreader/
+        ├── reader.go
+        ├── reader_test.go
+        ├── duration.go
+        ├── duration_test.go
+        └── testdata/
+            └── two-seconds.mkv
 ```
 
 ## Development workflow
