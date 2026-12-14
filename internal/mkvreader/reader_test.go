@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/frankierosa/nightgate/mkvreader"
+	"github.com/frankierosa/nightgate/internal/mkvreader"
 )
 
 // TestReadFindsOnlyMKVFiles tests that ReadPath correctly identifies and returns only .mkv files, ignoring other file types and hidden files.
