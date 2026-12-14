@@ -1,181 +1,168 @@
 # NightGate Stream
 
-<p align="center">
-  <strong>A Go backend project for cataloging and streaming a personal movie library.</strong>
-</p>
+**A self-hosted media-library backend written in Go.**
 
-<p align="center">
-  <img alt="Go 1.27.4" src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&amp;logoColor=white">
-  <img alt="FFmpeg ffprobe" src="https://img.shields.io/badge/FFmpeg-ffprobe-007808?logo=ffmpeg&amp;logoColor=white">
-  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue">
-  <img alt="Project status - scanner prototype" src="https://img.shields.io/badge/status-scanner%20prototype-orange">
-</p>
+[![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go CI](https://github.com/frankierosa/nightgate/actions/workflows/ci.yml/badge.svg)](https://github.com/frankierosa/nightgate/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Status: early prototype](https://img.shields.io/badge/Status-Early%20prototype-7C3AED)
 
-> **Portfolio project.** NightGate Stream applies Go filesystem APIs, subprocess integration, automated testing, and incremental backend design to a self-hosted movie library. Development takes place in a private repository.
+> **Current status:** Working MKV scanner and in-memory catalog builder. This project is an early-stage Go backend portfolio project, **not yet a playable streaming server**. PostgreSQL, HTTP playback, Docker, gRPC, and Google TV support are planned.
 
-## Contents
+NightGate Stream explores Go backend engineering through recursive filesystem scanning, subprocess integration, error handling, testable package boundaries, and CI. Its longer-term purpose is to organize locally stored media and make it available to a TV client over a home network.
 
-- [Project overview](#project-overview)
-- [Problem and objectives](#problem-and-objectives)
-- [Current implementation](#current-implementation)
-- [Proposed architecture](#proposed-architecture)
-- [Technology stack](#technology-stack)
-- [Data and persistence](#data-and-persistence)
-- [Testing and continuous integration](#testing-and-continuous-integration)
-- [Run locally](#run-locally)
-- [Project structure](#project-structure)
-- [Development workflow](#development-workflow)
-- [Roadmap](#roadmap)
-- [Versioning and container publishing](#versioning-and-container-publishing)
-- [Portfolio value](#portfolio-value)
-- [License](#license)
+## Implemented features
 
-## Project overview
+- Recursively discovers MKV files under a configurable library root, with case-insensitive extension matching.
+- Ignores macOS AppleDouble sidecar files (names beginning with ._) and unrelated extensions.
+- Accepts a -dir CLI flag; defaults to the current directory.
+- Uses FFmpeg's ffprobe to read media durations.
+- Records per-file probe failures and continues processing other files.
+- Builds an **in-memory catalog** with filename-derived titles, paths relative to the library root, and duration in seconds.
+- Tests recursive discovery, missing directories, ffprobe results for a small MKV fixture and invalid files, and catalog failure handling.
+- Runs Go tests and vet in GitHub Actions for pull requests targeting main.
 
-NightGate Stream is designed to turn personal DVD, Blu-ray, and HD DVD movie backups stored on an external drive into a browsable, self-hosted library. The goal is to show useful movie details and stream a selected title to a TV or mobile device.
+### Not implemented yet
 
-The current prototype scans an existing MKV library and reads each file's runtime. PostgreSQL persistence, a playback API, and client apps are planned.
+- Persistent PostgreSQL storage or scheduled rescan reconciliation.
+- HTTP APIs, movie playback, transcoding, user accounts, or a TV application.
+- gRPC / Protocol Buffers or distributed services.
+- Docker Compose, container builds, or GHCR releases.
+- MP4 scanning, ISO processing, or additional media formats.
 
-## Problem and objectives
+The current scanner supports MKV discovery only. Future support for unprotected disc image workflows does not imply copy-protection bypass.
 
-| Library challenge | Project approach |
-|---|---|
-| Backups are spread across folders | Recursively discover MKV files under one library root. |
-| Filenames contain limited movie information | Probe technical metadata and use title and release-year hints to match catalog details. |
-| Libraries change as backups are added or removed | Reconcile changes through scheduled scans. Preserve the catalog when the drive is unavailable or the scan is incomplete. |
-| The same movie can have several playable copies | Associate multiple files with one movie, including an original backup and an optional upscale. |
-| Playback differs by device | Verify seeking, subtitles, and alternate audio on one client before expanding platform coverage. |
+## Current architecture
 
-## Current implementation
-
-- Recursively discovers `.mkv` files, including uppercase and mixed-case extensions.
-- Skips macOS `._` metadata sidecars and files with other extensions.
-- Runs `ffprobe` for each discovered movie and collects its runtime in seconds.
-- Displays the path and runtime in minutes from the CLI.
-- Tests discovery across subdirectories and reports a missing library directory.
-
-The CLI accepts a `-dir` flag for selecting the library directory.
-
-## Proposed architecture
-
-```mermaid
+~~~mermaid
 flowchart TD
-    Drive["External media drive"] --> Scanner["Go scanner and ffprobe"]
-    Schedule["Scheduled rescans"] --> Scanner
-    Scanner --> Catalog[("PostgreSQL catalog")]
-    Catalog --> API["Go catalog API"]
-    Drive --> Playback["HTTP playback endpoint"]
-    API --> Client["TV or mobile client"]
-    Playback --> Client
-```
+    Drive["Local MKV directory"] --> Reader["mkvreader.ReadPath"]
+    Reader --> Paths["Discovered file paths"]
+    Paths --> Builder["catalog.Build"]
+    Builder --> Probe["mkvreader.ReadDuration / ffprobe"]
+    Probe --> Entries["In-memory catalog entries"]
+    Probe --> Errors["Per-file failures"]
+    Entries --> CLI["CLI: titles and durations"]
+    Errors --> Stderr["stderr diagnostics"]
+~~~
 
-The scanner reads media from a read-only volume mount and records technical details in the catalog. The playback endpoint reads the selected file from the same volume. Docker Compose will run the Go server and PostgreSQL. A separate worker or gRPC boundary can be evaluated when media processing has independent deployment needs.
+The catalog builder accepts a duration-reader function, making it possible to test processing behavior with a fake rather than spawning ffprobe for every case. Catalog paths are stored relative to the chosen library root.
 
-## Technology stack
+## Requirements and local setup
 
-| Area | Technology | Status |
-|---|---|---|
-| Backend | Go 1.27.4 and the standard library | Scanner implemented |
-| Media inspection | FFmpeg's `ffprobe` | Runtime extraction implemented |
-| Automated tests | Go `testing` | Scanner coverage implemented |
-| Catalog | PostgreSQL with Go database access and migrations | Planned |
-| Playback | HTTP | Planned |
-| Local deployment | Docker and Docker Compose | Planned |
-| CI and releases | GitHub Actions and GitHub Container Registry | Planned |
+- Go version declared in [go.mod](go.mod) (currently Go 1.27.4).
+- FFmpeg, with the **ffprobe** executable available on PATH.
+- An existing directory containing MKV files or a small test directory.
 
-## Data and persistence
+Clone the repository, install the prerequisites, and run:
 
-The proposed catalog stores display title, release year, genres, and summary on a movie record. Each playable file has its own relative path, measured runtime, format, and track metadata. Relative paths allow macOS and Docker to mount the same library at different locations.
-
-Start with a filename-derived title. Add metadata enrichment later and allow confirmation when more than one title matches. Apply additions, updates, and removals after a successful scan. Preserve the catalog and mark the library unavailable if the drive disconnects or the scan fails.
-
-## Testing and continuous integration
-
-```sh
-go test -v ./...
-go vet ./...
-```
-
-The scanner tests create temporary directories and exercise nested MKVs, case-insensitive extensions, sidecar exclusion, and missing paths. GitHub Actions is planned to run tests and vet on pull requests, with Docker image build validation once the container configuration exists.
-
-## Run locally
-
-Install the Go version declared in [go.mod](go.mod) and make sure `ffprobe` is on your PATH. Mount a drive containing MKV backups. From the project root, pass the library path with `-dir`. Quote paths that contain spaces.
-
-```sh
+~~~sh
 ffprobe -version
-go run . -dir "/Volumes/MOVIES"
-```
+go run . -help
+go run . -dir "/path/to/media/library"
+~~~
 
-Run `go run . -help` to see the available options. If you omit `-dir`, the scanner starts in the current directory. If the directory does not exist, NightGate writes one error to stderr and exits with status `1`.
+A macOS external-drive location might look like /Volumes/YourDrive/Movies; that is an **example**, not a configured personal path. Quote directory paths containing spaces. Running without -dir scans the current directory. If the root cannot be read, the CLI reports an error and exits nonzero; individual probe failures are reported while other files can still be cataloged in memory.
 
-The scanner consumes existing MKV files. Keep personal backups outside the source tree. Whole-disc ISO support and an HD DVD import workflow can be evaluated separately.
+The CLI currently prints discovered file paths. Avoid posting logs that could reveal personal media names or drive locations.
 
-## Project structure
+## Testing and CI
 
-```text
+~~~sh
+go test ./... -count=1
+go vet ./...
+go test -race ./...
+~~~
+
+[Go CI](.github/workflows/ci.yml) runs tests and vet on pull requests to main and installs FFmpeg in the Actions environment. Docker build validation is not yet configured.
+
+The small [two-seconds.mkv test fixture](internal/mkvreader/testdata/two-seconds.mkv) was created using FFmpeg specifically for testing, rather than extracted from a commercial movie. The test checks for roughly two seconds of duration. The original generation command has not yet been documented.
+
+## Repository structure
+
+~~~text
 nightgate/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── .gitignore
 ├── LICENSE
+├── README.md
 ├── go.mod
-├── main.go
+├── main.go                         # CLI entry point
 └── internal/
     ├── catalog/
-    │   ├── builder.go
+    │   ├── builder.go              # In-memory entries and probe failures
     │   └── builder_test.go
     └── mkvreader/
-        ├── reader.go
+        ├── reader.go               # Recursive MKV discovery
         ├── reader_test.go
-        ├── duration.go
+        ├── duration.go             # ffprobe integration
         ├── duration_test.go
         └── testdata/
-            └── two-seconds.mkv
-```
+            └── two-seconds.mkv     # FFmpeg-generated fixture
+~~~
 
-## Development workflow
+Tests are placed beside the Go packages they exercise. The testdata directory holds fixture files rather than Go packages.
 
-1. Open an issue with the expected behavior and a way to verify it.
-2. Create a focused branch, such as `feat/library-path`.
-3. Implement the change and run the relevant checks.
-4. Open a pull request with the reason for the change, test results, and any remaining limitations.
-5. Merge after review and validation.
+## Planned architecture (future work)
+
+~~~mermaid
+flowchart TD
+    Drive["Read-only external media library"] --> Scanner["Go scanner / ffprobe"]
+    Schedule["Automatic rescan"] --> Scanner
+    Scanner --> DB[("PostgreSQL")]
+    DB --> API["Go catalog HTTP API"]
+    Drive --> Playback["Go HTTP playback / seeking"]
+    API --> TV["Google TV client"]
+    Playback --> TV
+    Worker["Optional gRPC media worker"] -.-> Scanner
+~~~
+
+A future database will distinguish movie records from physical playable files, allowing multiple copies of one title. A disconnected drive or incomplete scan **must not cause catalog entries to be deleted**. HTTP will serve video directly; gRPC and Protocol Buffers are intended for a separate service only if that boundary adds value.
 
 ## Roadmap
 
-### Phase 1 — Scanner preview
-
-- [x] Discover MKV files and read runtimes.
-- [x] Test file filtering and missing-directory handling.
-- [x] Add the `-dir` flag and report a missing directory on stderr with exit status `1`.
-- [ ] Improve per-file probe diagnostics.
-- [ ] Add a duration test with a small fixture and run Go checks in CI.
+### Phase 1 — Scanner foundation
+- [x] Recursive MKV discovery and macOS sidecar filtering.
+- [x] Configurable library directory (-dir).
+- [x] ffprobe duration extraction and per-file error reporting.
+- [x] Two-second test fixture and duration tests.
+- [x] In-memory catalog builder with relative paths.
+- [x] GitHub Actions for unit tests and vet.
+- [ ] Improve subprocess timeouts/cancellation and diagnostic privacy.
+- [ ] Expand edge-case tests.
 
 ### Phase 2 — Persistent catalog
+- [ ] Movie and playable-file domain models.
+- [ ] PostgreSQL schema, migrations, and integration tests.
+- [ ] Automatic rescans with safe disconnected-drive behavior.
+- [ ] Optional metadata matching with manual corrections.
 
-- [ ] Add PostgreSQL migrations and separate movie and playable-file records.
-- [ ] Add metadata matching and scheduled rescans.
-- [ ] Verify that an unplugged drive preserves the catalog and reconnecting restores availability.
+### Phase 3 — Local streaming
+- [ ] Go HTTP catalog API and media byte-range streaming.
+- [ ] Playback testing with one Google TV / Android TV client.
+- [ ] Validate supported codecs, seeking, audio, and subtitles.
+- [ ] Docker Compose and CI Docker build validation.
 
-### Phase 3 — Streaming preview and release
+### Phase 4 — Release and research
+- [ ] Semantic versioning and approved, version-tagged GHCR images.
+- [ ] Optional gRPC / Protocol Buffers worker for independently deployed processing.
+- [ ] Additional TV clients and supported formats.
+- [ ] Investigate offline upscaling and similarity recommendations.
 
-- [ ] Browse the catalog and play a movie on one target device.
-- [ ] Verify seeking, subtitles, and alternate audio.
-- [ ] Add Docker Compose and CI image validation.
-- [ ] Publish a tagged preview once a clean checkout can reproduce the setup.
+This roadmap describes future goals, not presently available features.
 
-### Phase 4 — Clients and media enhancements
+## Development practices and portfolio value
 
-- [ ] Evaluate Google TV and Android TV, Fire TV, Apple TV, Android mobile, and iPhone and iPad clients.
-- [ ] Compare offline 4K upscaling with original playback using short sample clips.
-- [ ] Establish a metadata-based recommendation baseline and measure AI-assisted similarity against it.
+NightGate uses focused engineering tasks, feature branches, pull requests, and tests. The current code illustrates Go packages, filesystem APIs, subprocess error handling, dependency injection through function parameters, failure isolation, and automated CI. Future milestones will extend that experience into databases, service APIs, delivery, and operations.
 
-## Versioning and container publishing
+The current Go module has no third-party Go dependencies.
 
-**Proposed first release:** `v0.1.0` as a scanner preview. Document the required tools, supported media, and verified platforms. After the streaming container is reproducible, configure GitHub Actions to publish version-tagged images to GHCR. The repository stays private until the owner decides to release it publicly.
+## Media and security
 
-## Portfolio value
-
-The prototype demonstrates Go package design, filesystem traversal, subprocess error handling, and tests that run without a personal media drive. The roadmap extends that work into catalog modeling, PostgreSQL integration, HTTP playback, and reproducible delivery.
+This project is designed for media that you own or have permission to use. Do not commit personal movie backups, proprietary artwork, credentials, local configuration, or real movie-library logs. The test fixture is synthetic. When network-facing endpoints are added, they will need review for path traversal, access controls, and unintended exposure; running on a home network does not automatically make a service secure.
 
 ## License
 
-NightGate Stream is licensed under the MIT License. See [LICENSE](LICENSE).
+NightGate Stream is provided under the [MIT License](LICENSE). This does not license third-party movie content or metadata.
