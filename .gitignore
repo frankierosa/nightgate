@@ -16,5 +16,6 @@ coverage.out
 # Local media backups
 /movies/
 /media/
+/backupMkv/
 *.[mM][kK][vV]
 *.[iI][sS][oO]

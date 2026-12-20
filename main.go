@@ -23,6 +23,7 @@ func main() {
 	}
 	fmt.Println("Movie fetching completed.")
 
+	
 	// Call the Build function from the catalog package to process the list of movie paths, reading their durations and extracting titles. The function returns successfully processed entries and any recorded probe failures.
 	entries, failures := catalog.Build(*directory, movies, mkvreader.ReadDuration)
 	if len(failures) > 0 {

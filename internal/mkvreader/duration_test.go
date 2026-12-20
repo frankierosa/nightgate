@@ -12,6 +12,7 @@ import (
 	"github.com/frankierosa/nightgate/internal/mkvreader"
 )
 
+// TestReadDurationValidMKV tests the ReadDuration function with a valid MKV file to ensure it returns the correct duration.
 func TestReadDurationValidMKV(t *testing.T) {
 	mkvFile, err := mkvreader.ReadDuration(filepath.Join("testdata", "two-seconds.mkv"))
 	if err != nil {
@@ -25,6 +26,7 @@ func TestReadDurationValidMKV(t *testing.T) {
 	}
 }
 
+// TestReadDurationInvalidMKV tests the ReadDuration function with an invalid MKV file to ensure it returns an error and includes the expected ffprobe diagnostic message.
 func TestReadDurationInvalidMKV(t *testing.T) {
 	mkvFile := filepath.Join(t.TempDir(), "bad.mkv")
 	err := os.WriteFile(mkvFile, []byte("not a valid mkv file"), 0644)
