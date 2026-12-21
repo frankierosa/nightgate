@@ -19,11 +19,14 @@ NightGate Stream explores Go backend engineering through recursive filesystem sc
 - Uses FFmpeg's ffprobe to read media durations.
 - Records per-file probe failures and continues processing other files.
 - Builds an **in-memory catalog** with filename-derived titles, paths relative to the library root, and duration in seconds.
+- Merges scanned entries by relative path, so a newly scanned record replaces the existing record for that file.
+- Loads catalog entries from JSON; a missing file starts as an empty catalog, while malformed JSON and other read errors are returned.
 - Tests recursive discovery, missing directories, ffprobe results for a small MKV fixture and invalid files, and catalog failure handling.
 - Runs Go tests and vet in GitHub Actions for pull requests targeting main.
 
 ### Not implemented yet
 
+- Catalog JSON loading and merging are implemented as package functions but are not wired into the CLI; the app does not save or reload entries between runs.
 - Persistent PostgreSQL storage or scheduled rescan reconciliation.
 - HTTP APIs, movie playback, transcoding, user accounts, or a TV application.
 - gRPC / Protocol Buffers or distributed services.
@@ -93,7 +96,9 @@ nightgate/
 └── internal/
     ├── catalog/
     │   ├── builder.go              # In-memory entries and probe failures
-    │   └── builder_test.go
+    │   ├── builder_test.go
+    │   ├── data.go                 # Entry merge and JSON loading
+    │   └── data_test.go
     └── mkvreader/
         ├── reader.go               # Recursive MKV discovery
         ├── reader_test.go
@@ -134,6 +139,8 @@ A future database will distinguish movie records from physical playable files, a
 - [ ] Expand edge-case tests.
 
 ### Phase 2 — Persistent catalog
+- [x] In-memory catalog entries, relative-path merge behavior, and JSON loading tests.
+- [ ] Wire catalog loading into the CLI and implement saving after successful scans.
 - [ ] Movie and playable-file domain models.
 - [ ] PostgreSQL schema, migrations, and integration tests.
 - [ ] Automatic rescans with safe disconnected-drive behavior.
