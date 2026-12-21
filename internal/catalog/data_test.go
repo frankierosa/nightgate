@@ -67,3 +67,39 @@ func TestLoadEntriesReadsCatalogFromJSON(t *testing.T) {
 
 	}
 }
+
+// TestLoadEntriesMissingFileReturnsEmpty check for missing catalog file.
+func TestLoadEntriesMissingFileReturnsEmpty(t *testing.T) {
+
+	// creating a temp dir but without a file
+	tDir := t.TempDir()
+
+	path := filepath.Join(tDir, "catalog.json")
+
+	entries, err := catalog.LoadEntries(path)
+	if err != nil {
+		t.Fatalf("LoadEntries returned an error: %v: ", err)
+
+	} else if len(entries) != 0 {
+		t.Fatalf("expected 0 entries, got %d: ", len(entries))
+	}
+}
+
+// TestLoadEntriesMalformedJSON to check invalid JSON
+func TestLoadEntriesMalformedJSON(t *testing.T) {
+
+	// creating a temp dir
+	tDir := t.TempDir()
+
+	data := []byte("[]not-json")
+
+	path := filepath.Join(tDir, "data.json")
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatalf("Failed to create test file %s: %v", path, err)
+	}
+
+	entries, err := catalog.LoadEntries(path)
+	if err == nil {
+		t.Fatalf("Expected an error for malformed JSON, got: %v", entries)
+	}
+}
