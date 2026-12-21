@@ -11,7 +11,7 @@
   <img alt="Project status - scanner prototype" src="https://img.shields.io/badge/status-scanner%20prototype-orange">
 </p>
 
-> **Portfolio project.** NightGate Stream applies Go filesystem APIs, subprocess integration, automated testing, and incremental backend design to a self-hosted movie library. Development takes place in a private repository.
+> **Portfolio project.** NightGate Stream applies Go filesystem APIs, subprocess integration, automated testing, and incremental backend design to a self-hosted movie library.
 
 ## Contents
 
@@ -34,7 +34,7 @@
 
 NightGate Stream is designed to turn personal DVD, Blu-ray, and HD DVD movie backups stored on an external drive into a browsable, self-hosted library. The goal is to show useful movie details and stream a selected title to a TV or mobile device.
 
-The current prototype scans an existing MKV library and reads each file's runtime. PostgreSQL persistence, a playback API, and client apps are planned.
+The current prototype scans an existing MKV library, reads each file's runtime, and builds in-memory catalog entries. Catalog JSON loading and merge logic are implemented and tested, but the CLI does not yet load or save catalog data between runs. PostgreSQL persistence, a playback API, and client apps are planned.
 
 ## Problem and objectives
 
@@ -52,12 +52,13 @@ The current prototype scans an existing MKV library and reads each file's runtim
 - Skips macOS `._` metadata sidecars and files with other extensions.
 - Runs `ffprobe` for each discovered movie and collects its runtime in seconds.
 - Displays the path and runtime in minutes from the CLI.
-- Tests discovery across subdirectories and reports a missing library directory.
+- Reports per-file `ffprobe` errors and continues processing other movies.
+- Tests discovery across subdirectories, sidecar exclusion, and missing library directories.
 - Builds in-memory catalog entries from scanned paths, with a filename-derived title, relative path, and probed duration.
 - Merges rescanned entries by relative path, allowing the newest scan to replace an existing record.
 - Loads catalog entries from JSON. A missing file is treated as an empty catalog; malformed JSON and other read errors are returned to the caller.
 
-The CLI accepts a `-dir` flag for selecting the library directory.
+The CLI accepts a `-dir` flag for selecting the library directory. Catalog entries currently exist only in memory during a run; JSON loading and merging are package functions and are not yet wired into the CLI.
 
 ## Proposed architecture
 
@@ -80,11 +81,11 @@ The scanner reads media from a read-only volume mount and records technical deta
 |---|---|---|
 | Backend | Go 1.27.4 and the standard library | Scanner implemented |
 | Media inspection | FFmpeg's `ffprobe` | Runtime extraction implemented |
-| Automated tests | Go `testing` | Scanner and catalog coverage implemented |
+| Automated tests | Go `testing` | Scanner, duration, and catalog coverage implemented |
 | Catalog | PostgreSQL with Go database access and migrations | Planned |
 | Playback | HTTP | Planned |
 | Local deployment | Docker and Docker Compose | Planned |
-| CI and releases | GitHub Actions and GitHub Container Registry | Planned |
+| CI and releases | GitHub Actions and GitHub Container Registry | PR test and vet workflow implemented; image publishing planned |
 
 ## Data and persistence
 
@@ -99,7 +100,7 @@ go test -v ./...
 go vet ./...
 ```
 
-Tests create temporary directories and exercise nested MKVs, case-insensitive extensions, sidecar exclusion, missing paths, catalog merging, and JSON loading with valid, missing, and malformed files. GitHub Actions is planned to run tests and vet on pull requests, with Docker image build validation once the container configuration exists.
+Tests cover nested MKVs, case-insensitive extensions, macOS sidecar exclusion, missing paths, duration extraction, catalog merging, and JSON loading with valid, missing, and malformed files. The GitHub Actions workflow runs `go test ./...` and `go vet ./...` on pull requests targeting `main`. Docker image build validation is not configured yet.
 
 ## Run locally
 
@@ -152,7 +153,8 @@ nightgate/
 - [x] Test file filtering and missing-directory handling.
 - [x] Add the `-dir` flag and report a missing directory on stderr with exit status `1`.
 - [x] Report per-file probe diagnostics and continue scanning after a bad MKV.
-- [x] Add a duration test with a small fixture and run Go checks in CI.
+- [x] Add a duration test with a small fixture.
+- [x] Run Go tests and vet in GitHub Actions on pull requests.
 
 ### Phase 2 — Persistent catalog
 
