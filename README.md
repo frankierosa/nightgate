@@ -53,6 +53,9 @@ The current prototype scans an existing MKV library and reads each file's runtim
 - Runs `ffprobe` for each discovered movie and collects its runtime in seconds.
 - Displays the path and runtime in minutes from the CLI.
 - Tests discovery across subdirectories and reports a missing library directory.
+- Builds in-memory catalog entries from scanned paths, with a filename-derived title, relative path, and probed duration.
+- Merges rescanned entries by relative path, allowing the newest scan to replace an existing record.
+- Loads catalog entries from JSON. A missing file is treated as an empty catalog; malformed JSON and other read errors are returned to the caller.
 
 The CLI accepts a `-dir` flag for selecting the library directory.
 
@@ -77,7 +80,7 @@ The scanner reads media from a read-only volume mount and records technical deta
 |---|---|---|
 | Backend | Go 1.27.4 and the standard library | Scanner implemented |
 | Media inspection | FFmpeg's `ffprobe` | Runtime extraction implemented |
-| Automated tests | Go `testing` | Scanner coverage implemented |
+| Automated tests | Go `testing` | Scanner and catalog coverage implemented |
 | Catalog | PostgreSQL with Go database access and migrations | Planned |
 | Playback | HTTP | Planned |
 | Local deployment | Docker and Docker Compose | Planned |
@@ -96,7 +99,7 @@ go test -v ./...
 go vet ./...
 ```
 
-The scanner tests create temporary directories and exercise nested MKVs, case-insensitive extensions, sidecar exclusion, and missing paths. GitHub Actions is planned to run tests and vet on pull requests, with Docker image build validation once the container configuration exists.
+Tests create temporary directories and exercise nested MKVs, case-insensitive extensions, sidecar exclusion, missing paths, catalog merging, and JSON loading with valid, missing, and malformed files. GitHub Actions is planned to run tests and vet on pull requests, with Docker image build validation once the container configuration exists.
 
 ## Run locally
 
@@ -121,7 +124,9 @@ nightgate/
 └── internal/
     ├── catalog/
     │   ├── builder.go
-    │   └── builder_test.go
+    │   ├── builder_test.go
+    │   ├── data.go
+    │   └── data_test.go
     └── mkvreader/
         ├── reader.go
         ├── reader_test.go
@@ -146,11 +151,14 @@ nightgate/
 - [x] Discover MKV files and read runtimes.
 - [x] Test file filtering and missing-directory handling.
 - [x] Add the `-dir` flag and report a missing directory on stderr with exit status `1`.
-- [ ] Improve per-file probe diagnostics.
-- [ ] Add a duration test with a small fixture and run Go checks in CI.
+- [x] Report per-file probe diagnostics and continue scanning after a bad MKV.
+- [x] Add a duration test with a small fixture and run Go checks in CI.
 
 ### Phase 2 — Persistent catalog
 
+- [x] Define in-memory catalog entries and merge rescanned files by relative path.
+- [x] Load existing catalog entries from JSON and test valid, missing, and malformed files.
+- [ ] Wire catalog loading and saving into the CLI; choose and document the catalog file location.
 - [ ] Add PostgreSQL migrations and separate movie and playable-file records.
 - [ ] Add metadata matching and scheduled rescans.
 - [ ] Verify that an unplugged drive preserves the catalog and reconnecting restores availability.
