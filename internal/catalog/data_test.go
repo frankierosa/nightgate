@@ -3,6 +3,7 @@ package catalog_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/frankierosa/nightgate/internal/catalog"
@@ -102,4 +103,76 @@ func TestLoadEntriesMalformedJSON(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Expected an error for malformed JSON, got: %v", entries)
 	}
+}
+
+// TestSaveEntriesWriteToJSON
+func TestSaveEntriesWriteToJSON(t *testing.T) {
+
+	// create a temp directory
+	tDir := t.TempDir()
+
+	entries := []catalog.Entry{
+		{
+			Title:           "001",
+			RelativePath:    "movie.mkv",
+			DurationSeconds: 120,
+		},
+		{
+			Title:           "002",
+			RelativePath:    "movie2.mkv",
+			DurationSeconds: 125,
+		},
+		{
+			Title:           "003",
+			RelativePath:    "movie3.mkv",
+			DurationSeconds: 130,
+		},
+	}
+
+	path := filepath.Join(tDir, "catalog.json")
+	err := catalog.SaveEntries(path, entries)
+	if err != nil {
+		t.Fatalf("Failed to write into file %v:", err)
+	}
+
+	catalogs, err := catalog.LoadEntries(path)
+	if err != nil {
+		t.Fatalf("LoadEntries failed: %v", err)
+
+	} else if !reflect.DeepEqual(catalogs, entries) {
+		t.Fatalf("Entries don't match.\nExpected: %+v\nActual: %+v", entries, catalogs)
+	}
+
+}
+
+// TestSaveEntriesReturnsErrorForInvalidPath will check for an invalid path
+func TestSaveEntriesReturnsErrorForInvalidPath(t *testing.T) {
+	// create a temp directory
+	tDir := t.TempDir()
+
+	// Create some dummy records
+	entries := []catalog.Entry{
+		{
+			Title:           "001",
+			RelativePath:    "movie.mkv",
+			DurationSeconds: 120,
+		},
+		{
+			Title:           "002",
+			RelativePath:    "movie2.mkv",
+			DurationSeconds: 125,
+		},
+		{
+			Title:           "003",
+			RelativePath:    "movie3.mkv",
+			DurationSeconds: 130,
+		},
+	}
+
+	path := filepath.Join(tDir, "missing", "catalog.json")
+	err := catalog.SaveEntries(path, entries)
+	if err == nil {
+		t.Fatal("expected an error when saving to a missing directory")
+	}
+
 }
