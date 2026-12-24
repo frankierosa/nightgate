@@ -31,7 +31,7 @@ func MergeEntries(entries, scanned []Entry) []Entry {
 	return result
 }
 
-// LoadEntries gives MergeEntries the saved records from the previous run. Keep Entry as it is and leave SaveEntries and the CLI wiring for later.
+// LoadEntries reads catalog entries from a JSON file.
 func LoadEntries(path string) ([]Entry, error) {
 	r, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -50,4 +50,18 @@ func LoadEntries(path string) ([]Entry, error) {
 	}
 
 	return entries, nil
+}
+
+// SaveEntries it writes the entries as JSON to the supplied path
+func SaveEntries(path string, entries []Entry) error {
+	data, err := json.Marshal(entries)
+	if err != nil {
+		return err
+	}
+
+	wrErr := os.WriteFile(path, data, 0644)
+	if wrErr != nil {
+		return wrErr
+	}
+	return nil
 }
