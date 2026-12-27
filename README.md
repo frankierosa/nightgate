@@ -121,21 +121,51 @@ nightgate/
 
 Tests are placed beside the Go packages they exercise. The testdata directory holds fixture files rather than Go packages.
 
-## Planned architecture (future work)
+## Proposed architecture
+
+The target design is a self-hosted Go service that indexes a read-only media library, stores its catalog in PostgreSQL, and serves a Google TV client over the home network. The design below is a proposal. The current implementation remains the CLI scanner and JSON catalog described above.
 
 ~~~mermaid
 flowchart TD
-    Drive["Read-only external media library"] --> Scanner["Go scanner / ffprobe"]
-    Schedule["Automatic rescan"] --> Scanner
-    Scanner --> DB[("PostgreSQL")]
-    DB --> API["Go catalog HTTP API"]
-    Drive --> Playback["Go HTTP playback / seeking"]
-    API --> TV["Google TV client"]
+    Library["Read-only media library"] --> Scanner["Scanner and ffprobe"]
+    Scheduler["Rescan scheduler"] --> Scanner
+    Scanner --> Catalog["Catalog service"]
+    Catalog <--> DB[("PostgreSQL")]
+    TV["Google TV / Android TV client"] --> API["Go HTTP API"]
+    API --> Catalog
+    API --> Playback["Playback handler"]
+    Playback --> Library
     Playback --> TV
-    Worker["Optional gRPC media worker"] -.-> Scanner
+    Worker["Optional processing worker"] -. "Future gRPC boundary" .-> Catalog
 ~~~
 
-A future database will distinguish movie records from physical playable files, allowing multiple copies of one title. A disconnected drive or incomplete scan **must not cause catalog entries to be deleted**. HTTP will serve video directly; gRPC and Protocol Buffers are intended for a separate service only if that boundary adds value.
+### Components and responsibilities
+
+| Component | Proposed responsibility |
+| --- | --- |
+| Library scanner | Discover MKV files, read technical metadata with ffprobe, and report individual failures while continuing the scan. Keep the media library read only. |
+| Rescan scheduler | Run scans periodically and prevent overlapping scans of the same library. Record scan status and surface failures. |
+| Catalog service | Reconcile scan results with stored records, manage movie metadata and associate movies with playable files. |
+| PostgreSQL | Persist libraries, movies, playable files and scan status. Use versioned migrations for schema changes. |
+| HTTP API | Return catalog lists and movie details to the TV client. Resolve playback requests through catalog identifiers. |
+| Playback handler | Serve supported files using HTTP byte ranges so the client can seek. Return appropriate media headers and report unavailable files. |
+| TV client | Browse the catalog, select a playable copy, and use the device player for playback and seeking. |
+
+### Catalog and scan lifecycle
+
+A movie represents the title and its metadata. A playable file represents one physical copy, with its library, relative path, duration and technical details. Multiple playable files can refer to the same movie. Store paths relative to the library root so a drive can be remounted without rewriting every record.
+
+A scan should establish that the library is available, discover files, probe their metadata, and update matching records. Only reconcile missing files after a successful, complete scan of an available library. A disconnected drive, failed traversal or interrupted scan must preserve existing records. A single probe failure should be recorded without treating the file as removed. The exact policy for marking files unavailable or deleting records remains to be decided.
+
+### Playback and client access
+
+The client should request movie details from the HTTP API and pass a playable file identifier to the playback endpoint. The server resolves that identifier within the configured library. Playback should support byte-range requests and seeking for formats the device can decode. Codec, audio and subtitle compatibility must be validated on the target TV. Transcoding is outside the initial playback milestone and may be evaluated later.
+
+### Deployment and future work
+
+Start with one Go service and PostgreSQL. Docker Compose is planned for local deployment with a read-only media mount and persistent database storage. Configuration should cover the library root, database connection, listening address and scan interval. Network access and authentication requirements need to be decided before exposing the service beyond the intended home network.
+
+A separate gRPC worker and Protocol Buffers are optional future choices for independently deployed processing. The initial HTTP playback path does not depend on that worker. API routes, schema details, scan scheduling defaults and deployment configuration remain open design decisions.
 
 ## Roadmap
 
