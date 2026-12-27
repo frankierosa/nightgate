@@ -57,6 +57,48 @@ flowchart TD
 
 The catalog builder accepts a duration-reader function, making it possible to test processing behavior with a fake rather than spawning ffprobe for every case. Catalog paths are stored relative to the chosen library root.
 
+## Development tracker
+
+Return to this section to see the active task and the order of upcoming work. Update the checkboxes as each step is completed.
+
+**Active task — Library identification**
+
+- [ ] Define an `Identity` with a stable library ID and a display name.
+- [ ] Implement `ReadIdentity(root string) (Identity, error)` to read `.nightgate-library` from the library root and validate the ID.
+- [ ] Test a valid marker, a missing marker, malformed JSON, and an empty ID.
+- [ ] Decide where to configure the expected library ID and verify it before scanning.
+- [ ] Connect validation to the CLI and test that an unavailable or different library preserves the catalog.
+
+The proposed marker is a small JSON file stored on the media drive, for example `{"id":"home-movies-001","name":"Home Movie Library"}`. The ID identifies the library across mount paths. The expected ID must be stored independently of the marker. A missing or mismatched marker means the scan cannot be trusted.
+
+**Upcoming tasks**
+
+- [ ] Design safe handling of removed files after a complete scan of the correct library.
+- [ ] Add TMDB search using title and release year when available.
+- [ ] Review ambiguous matches and fetch details by confirmed TMDB movie ID.
+- [ ] Store confirmed movie metadata and poster paths alongside file records, and reuse it on later scans.
+- [ ] Expose metadata through the catalog API for the future TV interface.
+
+### Proposed library and metadata flow
+
+The following flow is planned. Library identification and TMDB integration are still in development.
+
+~~~mermaid
+flowchart TD
+    Drive["Library root"] --> Marker["Read .nightgate-library"]
+    Marker --> Check{"Expected library ID?"}
+    Check -->|No| Preserve["Preserve saved catalog"]
+    Check -->|Yes| Scan["Scan MKV files"]
+    Scan --> Probe["Read technical metadata with ffprobe"]
+    Probe --> Match["Search TMDB or reuse confirmed ID"]
+    Match --> Review["Confirm ambiguous matches"]
+    Review --> Store["Save movie metadata and file paths"]
+    Store --> API["Future catalog API"]
+    API --> TV["Future TV app"]
+~~~
+
+An MKV may contain a title and technical metadata. TMDB movie IDs identify movies in TMDB and require a separate match. Keep the TMDB access token on the server and follow [TMDB attribution guidance](https://developer.themoviedb.org/docs/faq). Poster URLs can be built from the [image configuration and poster path](https://developer.themoviedb.org/docs/image-basics).
+
 ## Requirements and local setup
 
 - Go version declared in [go.mod](go.mod) (currently Go 1.27.4).
