@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Status: early prototype](https://img.shields.io/badge/Status-Early%20prototype-7C3AED)
 
-> **Current status:** Working MKV scanner and in-memory catalog builder. This project is an early-stage Go backend portfolio project, **not yet a playable streaming server**. PostgreSQL, HTTP playback, Docker, gRPC, and Google TV support are planned.
+> **Current status:** Working MKV scanner with a JSON catalog stored between CLI runs. This project is an early-stage Go backend portfolio project, **not yet a playable streaming server**. PostgreSQL, HTTP playback, Docker, gRPC, and Google TV support are planned.
 
 NightGate Stream explores Go backend engineering through recursive filesystem scanning, subprocess integration, error handling, testable package boundaries, and CI. Its longer-term purpose is to organize locally stored media and make it available to a TV client over a home network.
 
@@ -15,18 +15,19 @@ NightGate Stream explores Go backend engineering through recursive filesystem sc
 
 - Recursively discovers MKV files under a configurable library root, with case-insensitive extension matching.
 - Ignores macOS AppleDouble sidecar files (names beginning with ._) and unrelated extensions.
-- Accepts a -dir CLI flag; defaults to the current directory.
+- Accepts `-dir` for the library directory and `-catalog` for the JSON file. Defaults are `.` and `catalog.json`.
 - Uses FFmpeg's ffprobe to read media durations.
 - Records per-file probe failures and continues processing other files.
 - Builds an **in-memory catalog** with filename-derived titles, paths relative to the library root, and duration in seconds.
 - Merges scanned entries by relative path, so a newly scanned record replaces the existing record for that file.
-- Loads catalog entries from JSON; a missing file starts as an empty catalog, while malformed JSON and other read errors are returned.
+- Loads catalog entries from JSON, merges scanned entries by relative path, and saves the result to the selected file.
+- A missing catalog starts empty. Malformed JSON or other read errors stop the CLI before saving.
 - Tests recursive discovery, missing directories, ffprobe results for a small MKV fixture and invalid files, and catalog failure handling.
 - Runs Go tests and vet in GitHub Actions for pull requests targeting main.
 
 ### Not implemented yet
 
-- Catalog JSON loading and merging are implemented as package functions but are not wired into the CLI; the app does not save or reload entries between runs.
+- Removal of entries for files no longer present. Merging currently retains previously saved entries.
 - Persistent PostgreSQL storage or scheduled rescan reconciliation.
 - HTTP APIs, movie playback, transcoding, user accounts, or a TV application.
 - gRPC / Protocol Buffers or distributed services.
@@ -45,6 +46,11 @@ flowchart TD
     Builder --> Probe["mkvreader.ReadDuration / ffprobe"]
     Probe --> Entries["In-memory catalog entries"]
     Probe --> Errors["Per-file failures"]
+    JSON["Catalog JSON file"] --> Load["catalog.LoadEntries"]
+    Load --> Merge["catalog.MergeEntries"]
+    Entries --> Merge
+    Merge --> Save["catalog.SaveEntries"]
+    Save --> JSON
     Entries --> CLI["CLI: titles and durations"]
     Errors --> Stderr["stderr diagnostics"]
 ~~~
@@ -62,10 +68,12 @@ Clone the repository, install the prerequisites, and run:
 ~~~sh
 ffprobe -version
 go run . -help
-go run . -dir "/path/to/media/library"
+go run . -dir "/path/to/media/library" -catalog "/path/to/catalog.json"
 ~~~
 
 A macOS external-drive location might look like /Volumes/YourDrive/Movies; that is an **example**, not a configured personal path. Quote directory paths containing spaces. Running without -dir scans the current directory. If the root cannot be read, the CLI reports an error and exits nonzero; individual probe failures are reported while other files can still be cataloged in memory.
+
+The catalog path defaults to `catalog.json` in the working directory. Its parent directory must exist and be writable. Keep the catalog outside the media drive if you want it available when the drive is disconnected. A new scan replaces matching relative paths and retains entries for files no longer present. The CLI prints the titles and durations found in the current scan.
 
 The CLI currently prints discovered file paths. Avoid posting logs that could reveal personal media names or drive locations.
 
@@ -78,6 +86,8 @@ go test -race ./...
 ~~~
 
 [Go CI](.github/workflows/ci.yml) runs tests and vet on pull requests to main and installs FFmpeg in the Actions environment. Docker build validation is not yet configured.
+
+The CLI regression test builds the executable in a temporary directory, points it at a missing library, and checks that it exits with status 1 and preserves the saved catalog. This covers a missing directory; an empty mount point requires separate handling.
 
 The small [two-seconds.mkv test fixture](internal/mkvreader/testdata/two-seconds.mkv) was created using FFmpeg specifically for testing, rather than extracted from a commercial movie. The test checks for roughly two seconds of duration. The original generation command has not yet been documented.
 
@@ -93,11 +103,12 @@ nightgate/
 ├── README.md
 ├── go.mod
 ├── main.go                         # CLI entry point
+├── main_test.go                    # CLI regression test
 └── internal/
     ├── catalog/
     │   ├── builder.go              # In-memory entries and probe failures
     │   ├── builder_test.go
-    │   ├── data.go                 # Entry merge and JSON loading
+    │   ├── data.go                 # Entry merge and JSON loading/saving
     │   └── data_test.go
     └── mkvreader/
         ├── reader.go               # Recursive MKV discovery
@@ -139,8 +150,10 @@ A future database will distinguish movie records from physical playable files, a
 - [ ] Expand edge-case tests.
 
 ### Phase 2 — Persistent catalog
-- [x] In-memory catalog entries, relative-path merge behavior, and JSON loading tests.
-- [ ] Wire catalog loading into the CLI and implement saving after successful scans.
+- [x] In-memory catalog entries, relative-path merge behavior, and JSON load/save tests.
+- [x] Load, merge, and save the JSON catalog from the CLI.
+- [x] Preserve the saved catalog when the library directory is missing.
+- [ ] Handle removed files and disconnected libraries without losing saved entries.
 - [ ] Movie and playable-file domain models.
 - [ ] PostgreSQL schema, migrations, and integration tests.
 - [ ] Automatic rescans with safe disconnected-drive behavior.
