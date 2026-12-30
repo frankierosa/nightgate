@@ -25,7 +25,7 @@ func ReadIdentity(root string) (Identity, error) {
 		return Identity{}, err
 	}
 
-	// Declade indentiry as Identity struct.
+	// Declade identity as Identity struct.
 	var identity Identity
 
 	// Decode the bytes into an Identity using json.Unmarshal.
