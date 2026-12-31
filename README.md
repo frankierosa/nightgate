@@ -23,10 +23,13 @@ NightGate Stream explores Go backend engineering through recursive filesystem sc
 - Loads catalog entries from JSON, merges scanned entries by relative path, and saves the result to the selected file.
 - A missing catalog starts empty. Malformed JSON or other read errors stop the CLI before saving.
 - Tests recursive discovery, missing directories, ffprobe results for a small MKV fixture and invalid files, and catalog failure handling.
+- Reads and validates the library ID from a `.nightgate-library` JSON marker.
+- Provides `ValidateIdentity` to compare a marker ID with an expected catalog ID. The CLI does not yet call it.
 - Runs Go tests and vet in GitHub Actions for pull requests targeting main.
 
 ### Not implemented yet
 
+- Persisting the library ID in the catalog and enforcing identity validation during CLI scans.
 - Removal of entries for files no longer present. Merging currently retains previously saved entries.
 - Persistent PostgreSQL storage or scheduled rescan reconciliation.
 - HTTP APIs, movie playback, transcoding, user accounts, or a TV application.
@@ -40,18 +43,19 @@ The current scanner supports MKV discovery only. Future support for unprotected 
 
 ~~~mermaid
 flowchart TD
-    Drive["Local MKV directory"] --> Reader["mkvreader.ReadPath"]
+    CLI["CLI"] --> Load["catalog.LoadEntries"]
+    CLI --> Reader["mkvreader.ReadPath"]
     Reader --> Paths["Discovered file paths"]
     Paths --> Builder["catalog.Build"]
     Builder --> Probe["mkvreader.ReadDuration / ffprobe"]
     Probe --> Entries["In-memory catalog entries"]
     Probe --> Errors["Per-file failures"]
-    JSON["Catalog JSON file"] --> Load["catalog.LoadEntries"]
+    JSON["Catalog JSON file"] --> Load
     Load --> Merge["catalog.MergeEntries"]
     Entries --> Merge
     Merge --> Save["catalog.SaveEntries"]
     Save --> JSON
-    Entries --> CLI["CLI: titles and durations"]
+    Entries --> Print["CLI: titles and durations"]
     Errors --> Stderr["stderr diagnostics"]
 ~~~
 
@@ -61,15 +65,17 @@ The catalog builder accepts a duration-reader function, making it possible to te
 
 Return to this section to see the active task and the order of upcoming work. Update the checkboxes as each step is completed.
 
-**Active task — Library identification**
+**Active task — Associate a catalog with a library ID**
 
-- [ ] Define an `Identity` with a stable library ID and a display name.
-- [ ] Implement `ReadIdentity(root string) (Identity, error)` to read `.nightgate-library` from the library root and validate the ID.
-- [ ] Test a valid marker, a missing marker, malformed JSON, and an empty ID.
-- [ ] Decide where to configure the expected library ID and verify it before scanning.
-- [ ] Connect validation to the CLI and test that an unavailable or different library preserves the catalog.
+- [x] Define `Identity` with a library ID and display name.
+- [x] Implement `ReadIdentity` to read `.nightgate-library` and validate the ID.
+- [x] Test valid, missing, malformed, empty, and whitespace IDs.
+- [x] Implement and test `ValidateIdentity` for matching, different, empty, and whitespace IDs.
+- [ ] Design how to persist the expected library ID alongside catalog entries and handle existing JSON catalogs.
+- [ ] Connect identity validation to the CLI before scanning or saving.
+- [ ] Test that missing or mismatched identities preserve the saved catalog.
 
-The proposed marker is a small JSON file stored on the media drive, for example `{"id":"home-movies-001","name":"Home Movie Library"}`. The ID identifies the library across mount paths. The expected ID must be stored independently of the marker. A missing or mismatched marker means the scan cannot be trusted.
+The marker is a small JSON file stored on the media drive, for example `{"id":"home-movies-001","name":"Home Movie Library"}`. The ID identifies the library across mount paths. The expected ID must be stored independently of the marker. A missing or mismatched marker means the scan cannot be trusted.
 
 **Upcoming tasks**
 
@@ -81,7 +87,7 @@ The proposed marker is a small JSON file stored on the media drive, for example 
 
 ### Proposed library and metadata flow
 
-The following flow is planned. Library identification and TMDB integration are still in development.
+The following flow is planned. The identity functions exist, but CLI integration, catalog ID storage, and TMDB matching are still planned.
 
 ~~~mermaid
 flowchart TD
@@ -152,6 +158,9 @@ nightgate/
     │   ├── builder_test.go
     │   ├── data.go                 # Entry merge and JSON loading/saving
     │   └── data_test.go
+    ├── library/
+    │   ├── library.go              # Read and validate library identity
+    │   └── library_test.go         # Identity and ID validation tests
     └── mkvreader/
         ├── reader.go               # Recursive MKV discovery
         ├── reader_test.go
@@ -177,7 +186,7 @@ flowchart TD
     Worker["Optional gRPC media worker"] -.-> Scanner
 ~~~
 
-A future database will distinguish movie records from physical playable files, allowing multiple copies of one title. A disconnected drive or incomplete scan **must not cause catalog entries to be deleted**. HTTP will serve video directly; gRPC and Protocol Buffers are intended for a separate service only if that boundary adds value.
+The current CLI does not yet read the library marker or enforce a catalog ID. A future database will distinguish movie records from physical playable files, allowing multiple copies of one title. A disconnected drive or incomplete scan **must not cause catalog entries to be deleted**. HTTP will serve video directly; gRPC and Protocol Buffers are intended for a separate service only if that boundary adds value.
 
 ## Roadmap
 
@@ -195,6 +204,8 @@ A future database will distinguish movie records from physical playable files, a
 - [x] In-memory catalog entries, relative-path merge behavior, and JSON load/save tests.
 - [x] Load, merge, and save the JSON catalog from the CLI.
 - [x] Preserve the saved catalog when the library directory is missing.
+- [x] Read and validate library marker IDs with unit tests.
+- [ ] Store the catalog library ID and validate it before CLI scans.
 - [ ] Handle removed files and disconnected libraries without losing saved entries.
 - [ ] Movie and playable-file domain models.
 - [ ] PostgreSQL schema, migrations, and integration tests.
