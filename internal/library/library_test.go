@@ -100,14 +100,37 @@ func TestReadIdentityEmptyID(t *testing.T) {
 
 // TestReadIdentityInvalidWhitespaceID test invalid whitespaceID for different scenarios.
 func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
-	// creating table driven testing
+	// creating a test case table to different scenario for whitepsace
 	cases := []struct {
-		name string
-		id   string
+		name       string
+		actualID   string
+		expectedID string
+		wantError  string
 	}{
-		{"blank", "   "},
-		{"leading space", " home-movies-001"},
-		{"trailing space", "home-movies-001 "},
+		{
+			name:       "actual leading space",
+			actualID:   " home-001",
+			expectedID: "home-001",
+			wantError:  "library ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "actual trailing space",
+			actualID:   "home-001 ",
+			expectedID: "home-001",
+			wantError:  "library ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "expected leading space",
+			actualID:   "home-001",
+			expectedID: " home-001",
+			wantError:  "catalog ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "expected trailing space",
+			actualID:   "home-001",
+			expectedID: "home-001 ",
+			wantError:  "catalog ID cannot have leading or trailing whitespace",
+		},
 	}
 
 	// Loop through the cases
@@ -118,7 +141,7 @@ func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
 
 			// Create identiry with Identity Stuct
 			identity := Identity{
-				ID:   tc.id,
+				ID:   tc.actualID,
 				Name: "Home Movie Library",
 			}
 
@@ -137,9 +160,122 @@ func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
 			// Read the identity with the temporary directory.
 			_, err = ReadIdentity(tempDir)
 			if err == nil {
-				t.Fatalf("expected an error for ID %q", tc.id)
+				t.Fatalf("expected an error for ID %q", tc.actualID)
 			}
 
+		})
+	}
+}
+
+// TestValidateIdentityMatchingID will test for matching IDs.
+func TestValidateIdentityMatchingID(t *testing.T) {
+	identity := Identity{
+		ID:   "home-movies-001",
+		Name: "Home Movie Library",
+	}
+
+	expectedID := "home-movies-001"
+
+	err := ValidateIdentity(identity, expectedID)
+	if err != nil {
+		t.Fatalf("expected matching IDs to succeed, got error: %v", err)
+	}
+}
+
+// TestValidateIdentityDifferentID will test for differnt IDs.
+func TestValidateIdentityDifferentID(t *testing.T) {
+	identity := Identity{
+		ID:   "family-movies-002",
+		Name: "Home Movie Library",
+	}
+
+	expectedID := "home-movies-001"
+
+	err := ValidateIdentity(identity, expectedID)
+	if err == nil {
+		t.Fatal("expected an error for different library IDs")
+	}
+}
+
+// TestValidateIdentityEmptyActualID will test for library IDs.
+func TestValidateIdentityEmptyActualID(t *testing.T) {
+	identity := Identity{
+		ID:   "",
+		Name: "Home Movie Library",
+	}
+
+	expectedID := "home-movies-001"
+
+	err := ValidateIdentity(identity, expectedID)
+	if err == nil {
+		t.Fatal("expected an error for empty library IDs")
+	}
+}
+
+// TestValidateIdentityEmptyExpectedID will test for empty expectedIDs.
+func TestValidateIdentityEmptyExpectedID(t *testing.T) {
+	identity := Identity{
+		ID:   "home-movies-001",
+		Name: "Home Movie Library",
+	}
+
+	expectedID := ""
+
+	err := ValidateIdentity(identity, expectedID)
+	if err == nil {
+		t.Fatal("expected an error for empty expectedIDs")
+	}
+}
+
+// TestValidateIdentityInvalidWhitespace will test for Identity invalid whitespace
+func TestValidateIdentityInvalidWhitespace(t *testing.T) {
+	// creating table driven testing diffent scenario for whitespace.
+	cases := []struct {
+		name       string
+		actualID   string
+		expectedID string
+		wantError  string
+	}{
+		{
+			name:       "actual leading space",
+			actualID:   " home-001",
+			expectedID: "home-001",
+			wantError:  "library ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "actual trailing space",
+			actualID:   "home-001 ",
+			expectedID: "home-001",
+			wantError:  "library ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "expected leading space",
+			actualID:   "home-001",
+			expectedID: " home-001",
+			wantError:  "catalog ID cannot have leading or trailing whitespace",
+		},
+		{
+			name:       "expected trailing space",
+			actualID:   "home-001",
+			expectedID: "home-001 ",
+			wantError:  "catalog ID cannot have leading or trailing whitespace",
+		},
+	}
+
+	// Loop through the cases
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			identity := Identity{
+				ID: tc.actualID,
+			}
+			err := ValidateIdentity(identity, tc.expectedID)
+			if err == nil {
+				t.Fatal("expected a validation error")
+
+			}
+			if err.Error() != tc.wantError {
+				t.Errorf("expected error %q, got %q", tc.wantError, err.Error())
+			}
 		})
 	}
 }
