@@ -19,3 +19,7 @@ coverage.out
 /backupMkv/
 *.[mM][kK][vV]
 *.[iI][sS][oO]
+
+# Local NightGate catalog and library identity
+catalog.json
+.nightgate-library
