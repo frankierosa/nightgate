@@ -102,35 +102,12 @@ func TestReadIdentityEmptyID(t *testing.T) {
 func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
 	// creating a test case table to different scenario for whitepsace
 	cases := []struct {
-		name       string
-		actualID   string
-		expectedID string
-		wantError  string
+		name string
+		id   string
 	}{
-		{
-			name:       "actual leading space",
-			actualID:   " home-001",
-			expectedID: "home-001",
-			wantError:  "library ID cannot have leading or trailing whitespace",
-		},
-		{
-			name:       "actual trailing space",
-			actualID:   "home-001 ",
-			expectedID: "home-001",
-			wantError:  "library ID cannot have leading or trailing whitespace",
-		},
-		{
-			name:       "expected leading space",
-			actualID:   "home-001",
-			expectedID: " home-001",
-			wantError:  "catalog ID cannot have leading or trailing whitespace",
-		},
-		{
-			name:       "expected trailing space",
-			actualID:   "home-001",
-			expectedID: "home-001 ",
-			wantError:  "catalog ID cannot have leading or trailing whitespace",
-		},
+		{"blank", "   "},
+		{"leading space", " home-001"},
+		{"trailing space", "home-001 "},
 	}
 
 	// Loop through the cases
@@ -141,7 +118,7 @@ func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
 
 			// Create identiry with Identity Stuct
 			identity := Identity{
-				ID:   tc.actualID,
+				ID:   tc.id,
 				Name: "Home Movie Library",
 			}
 
@@ -160,7 +137,7 @@ func TestReadIdentityInvalidWhitespaceID(t *testing.T) {
 			// Read the identity with the temporary directory.
 			_, err = ReadIdentity(tempDir)
 			if err == nil {
-				t.Fatalf("expected an error for ID %q", tc.actualID)
+				t.Fatalf("expected an error for ID %q", tc.id)
 			}
 
 		})
